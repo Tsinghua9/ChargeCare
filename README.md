@@ -8,7 +8,11 @@
 拔电时尝试恢复原上限，回家再接电自动核对，省去惦记着调回 80% 的麻烦。<br>
 **拔电恢复目前只通过模拟测试，真实硬件表现待验证。**
 
-**[下载与安装](#下载与安装)**　·　[快速上手](#快速上手)　·　[电池状态分析](#电池状态分析)　·　[日常养护](#日常养护)　·　[兼容与权限](#兼容与权限)　·　[从源码构建](#从源码构建)　·　[恢复与卸载](#恢复与卸载)　·　[验证记录](Docs/Verification.md)
+**[下载 ChargeCare v0.3.3 预发布版 ↗](https://github.com/Tsinghua9/ChargeCare/releases/download/v0.3.3/ChargeCare-universal.zip)**　·　[发布说明](https://github.com/Tsinghua9/ChargeCare/releases/tag/v0.3.3)　·　[安装说明](#下载与安装)
+
+macOS 14+　·　Apple 芯片与 Intel 通用 ZIP　·　临时签名，尚未公证
+
+[快速上手](#快速上手)　·　[电池状态分析](#电池状态分析)　·　[日常养护](#日常养护)　·　[兼容与权限](#兼容与权限)　·　[从源码构建](#从源码构建)　·　[恢复与卸载](#恢复与卸载)　·　[验证记录](Docs/Verification.md)
 
 ![五步模拟演示。日常上限 80%，申请本次充满，接电满电仍保持目标，拔电恢复上限，再接电核对](Docs/ChargeCare.gif)
 
@@ -51,13 +55,13 @@
 
 ## 下载与安装
 
-**[查看 GitHub Releases](https://github.com/Tsinghua9/ChargeCare/releases)**　·　macOS 14 及以上　·　Apple 芯片与 Intel 通用包
+**[下载 macOS 通用包](https://github.com/Tsinghua9/ChargeCare/releases/download/v0.3.3/ChargeCare-universal.zip)**　·　[SHA-256 校验文件](https://github.com/Tsinghua9/ChargeCare/releases/download/v0.3.3/ChargeCare-universal.zip.sha256)　·　[全部版本](https://github.com/Tsinghua9/ChargeCare/releases)
 
-1. 展开所选版本的 **Assets**，下载 **`ChargeCare-universal.zip`**。GitHub 自动生成的 `Source code` 供开发者使用。如果发布页还没有应用附件，可[从源码构建](#从源码构建)。
+1. 点击上方链接下载 **`ChargeCare-universal.zip`**，也可以在 [v0.3.3 发布页](https://github.com/Tsinghua9/ChargeCare/releases/tag/v0.3.3) 的 **Assets** 中找到它。开发者可以[从源码构建](#从源码构建)。
 2. 解压，把 `ChargeCare.app` 拖到「应用程序」，双击后点菜单栏叶片。首次使用默认只读，不需要安装辅助服务。**升级前**先确认旧版没有待恢复任务，再退出旧版。常规启动会沿用同一设备的已有实验授权。
 3. 先看电池分析与「兼容与使用」。电量、温度和健康数据按机型探测，支持监测的 Mac 也可能无法控制充电。
 
-> 0.3.3 为本地预览构建，使用临时签名，尚未通过 Apple 公证。macOS 可能阻止打开。请按 [Apple 安全说明](https://support.apple.com/zh-cn/102445)核对来源，保留系统安全保护。Intel 只通过构建检查，尚未实机试用。
+> 0.3.3 为预发布版，使用临时签名，尚未通过 Apple 公证。macOS 可能阻止打开。请按 [Apple 安全说明](https://support.apple.com/zh-cn/102445)核对来源，保留系统安全保护。Intel 只通过构建检查，尚未实机试用。
 
 <details>
 <summary>可选 · 核对下载文件</summary>
