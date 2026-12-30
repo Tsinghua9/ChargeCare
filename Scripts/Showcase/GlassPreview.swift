@@ -4,7 +4,7 @@ import SwiftUI
 
 /// A deterministic, entirely synthetic desktop for the offline appearance comparison.
 /// ImageRenderer has no WindowServer backdrop. Only this showcase approximates its blur.
-/// Live windows get real behind-window blending from NSPopover.
+/// Live windows use the native backdrop in MenuPanel.
 struct GlassPreview: View {
     let screen: Screen
     private let width: CGFloat = 878
@@ -83,12 +83,12 @@ struct GlassPreview: View {
     }
 
     private func panel(dark: Bool, offset: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 21, style: .continuous)
-        return Panel(screen: screen, mode: .standard, health: Demo.health, rendering: .glassPreview) { _ in }
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return Panel(screen: screen, mode: .standard, health: Demo.health) { _ in }
             .environment(\.colorScheme, dark ? .dark : .light)
             .background {
-                hills.blur(radius: 23).offset(x: -offset, y: 8)
-                    .overlay((dark ? Color.black : Color.white).opacity(dark ? 0.65 : 0.66))
+                hills.blur(radius: 15).offset(x: -offset, y: 8)
+                    .overlay((dark ? Color.black : Color.white).opacity(dark ? 0.41 : 0.46))
             }
             .clipShape(shape)
             .overlay(shape.strokeBorder(.white.opacity(dark ? 0.28 : 0.72), lineWidth: 1))

@@ -1,28 +1,15 @@
 import ChargeCore
 import SwiftUI
 
-// Use one interactive glass surface to keep the dense readings legible.
-// Offline ImageRenderer snapshots use the opaque accessibility appearance.
+// The window already supplies the glass. A thin tinted inset keeps this row
+// distinct without stacking glass filters or changing the foreground opacity.
 struct AnalysisGlass: ViewModifier {
     let colors: Palette
-    let opaque: Bool
 
-    @ViewBuilder func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        if opaque {
-            content.background(colors.tint.opacity(0.095), in: shape)
-                .overlay(shape.stroke(colors.tint.opacity(0.18), lineWidth: 0.75))
-        } else {
-            #if compiler(>=6.2)
-                if #available(macOS 26, *) {
-                    content.glassEffect(.regular.tint(colors.tint.opacity(0.08)).interactive(), in: shape)
-                } else {
-                    content.background(.thinMaterial, in: shape).overlay(shape.stroke(colors.tint.opacity(0.2)))
-                }
-            #else
-                content.background(.thinMaterial, in: shape).overlay(shape.stroke(colors.tint.opacity(0.2)))
-            #endif
-        }
+        content.background(colors.tint.opacity(0.085), in: shape)
+            .overlay(shape.strokeBorder(colors.rim, lineWidth: 0.85).allowsHitTesting(false))
     }
 }
 

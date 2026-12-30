@@ -6,7 +6,7 @@ swift test
 ./Scripts/build.sh
 version="$(plutil -extract CFBundleShortVersionString raw -o - Resources/Info.plist)"
 archive="dist/$version/ChargeCare-universal.zip"
-shasum -a 256 -c "$archive.sha256"
+(cd "dist/$version" && shasum -a 256 -c ChargeCare-universal.zip.sha256)
 work="$(mktemp -d .build/verify.XXXXXX)"
 ditto -x -k "$archive" "$work"
 app="$work/ChargeCare.app"

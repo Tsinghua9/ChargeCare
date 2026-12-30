@@ -61,7 +61,7 @@ private actor Worker {
 }
 
 @MainActor
-final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, ObservableObject {
+final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject {
     @Published var screen = Screen(
         reading: Reading(battery: nil, policy: nil, problem: "正在读取电池…"),
         state: Journal())
@@ -71,7 +71,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
     let mode: Mode
     private lazy var worker = Worker(mode: mode)
     private var item: NSStatusItem!
-    private var popover: NSPopover?
+    private var menuPanel: MenuPanel?
     private var powerSource: CFRunLoopSource?
     private var timer: Timer?
     private var temperatureOnly = false
@@ -102,6 +102,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
         if let button = item.button {
             button.target = self
             button.action = #selector(togglePanel)
+            button.sendAction(on: .leftMouseDown)
             button.setAccessibilityLabel(mode == .inspectOnly ? "ChargeCare 隔离只读" : "ChargeCare 充电养护")
         }
         updateIcon()
@@ -132,7 +133,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
     @objc nonisolated private func thermalChanged() { Task { @MainActor in self.powerChanged() } }
     @objc private func woke() {
         health = .unavailable(.loading)
-        if popover?.isShown == true { refreshHealth() }
+        if menuPanel?.isVisible == true { refreshHealth() }
         submit(.event(.wake))
     }
     private func powerChanged() {
@@ -158,12 +159,12 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
                 seconds = 4
             } else if trip.stage == .ending && screen.reading.battery?.connected == false {
                 seconds = 180
-            } else if trip.stage == .ending && popover?.isShown == true {
+            } else if trip.stage == .ending && menuPanel?.isVisible == true {
                 seconds = 15
             } else {
                 seconds = 60
             }
-        } else if popover?.isShown == true {
+        } else if menuPanel?.isVisible == true {
             seconds = 20
         } else if powerSource == nil {
             seconds = 120
@@ -216,7 +217,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
             if mode != .demo,
                 let url = URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")
             {
-                popover?.performClose(nil)
+                menuPanel?.close()
                 NSWorkspace.shared.open(url)
             }
             return
@@ -239,7 +240,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
                 if mode != .demo, (screen.reading.battery == nil) != (result.reading.battery == nil) {
                     // Recheck the independent health source when the power snapshot disappears or returns.
                     health = .unavailable(.loading)
-                    if popover?.isShown == true { refreshHealth() }
+                    if menuPanel?.isVisible == true { refreshHealth() }
                 }
                 screen = result
                 lastBattery = result.reading.battery
@@ -297,40 +298,32 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observa
                 try? await Task.sleep(for: .milliseconds(100))
                 if item.button?.window?.isVisible == true && item.button?.bounds.isEmpty == false { break }
             }
-            if popover == nil { togglePanel() }
+            if menuPanel == nil { togglePanel() }
         }
     }
 
     @objc private func togglePanel() {
-        if let popover, popover.isShown {
-            popover.performClose(nil)
+        if let menuPanel {
+            menuPanel.close()
             return
         }
         guard let button = item.button else { return }
         refreshHealth()
-        let popover = NSPopover()
-        popover.delegate = self
-        popover.behavior = .transient
-        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let host = NSHostingController(rootView: LivePanel(app: self))
-        host.sizingOptions = [.preferredContentSize]
-        popover.contentViewController = host
-        self.popover = popover
-        NSApp.activate()
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+        let panel = MenuPanel(anchor: button, content: LivePanel(app: self)) { [weak self] in
+            self?.menuPanel = nil
+            self?.scheduleRefresh()
+        }
+        menuPanel = panel
+        panel.present()
+        guard panel.isVisible else { return }
+        if mode == .demo {
+            print("ChargeCare 模拟面板已显示，尺寸 \(panel.frame.size)。仅使用内存样例。")
+        }
         submit(.event(.refresh))
     }
 
-    func popoverDidClose(_ notification: Notification) {
-        popover = nil
-        scheduleRefresh()
-    }
-
-    func popoverDidShow(_ notification: Notification) {
-        if mode == .demo, let panel = popover {
-            print("ChargeCare 模拟面板已显示，尺寸 \(panel.contentSize)。仅使用内存样例。")
-        }
+    func applicationDidResignActive(_ notification: Notification) {
+        menuPanel?.close()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

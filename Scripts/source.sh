@@ -10,5 +10,5 @@ cp -R .gitignore .swift-format LICENSE README.md Package.swift Docs Resources Sc
 archive="dist/$version/ChargeCare-source.zip"
 ditto -c -k --keepParent --norsrc "$stage/ChargeCare" "$archive"
 unzip -tq "$archive"
-shasum -a 256 "$archive" > "$archive.sha256"
+(cd "dist/$version" && shasum -a 256 ChargeCare-source.zip > ChargeCare-source.zip.sha256)
 echo "$PWD/$archive"

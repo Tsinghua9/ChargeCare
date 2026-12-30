@@ -16,12 +16,23 @@ for arch in arm64 x86_64; do lipo "$bin/ChargeCare" -verify_arch "$arch"; done
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp LICENSE "$app/Contents/Resources/LICENSE"
-cp "$bin/ChargeCare" "$app/Contents/MacOS/ChargeCare"
+executable="$app/Contents/MacOS/ChargeCare"
+cp "$bin/ChargeCare" "$executable"
+# Strip the staged copy only. SwiftPM linker debug records can include absolute
+# paths to the developer's home. Sign after stripping, never mutate a signed download.
+if codesign -d "$executable" >/dev/null 2>&1; then
+    codesign --remove-signature "$executable"
+fi
+xcrun strip -S -x "$executable"
+if LC_ALL=C grep -aF -e '/Users/' -e "$HOME/" "$executable" >/dev/null; then
+    echo "Unexpected local path in staged executable." >&2
+    exit 1
+fi
 iconutil -c icns .build/ChargeCare.iconset -o "$app/Contents/Resources/ChargeCare.icns"
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"
 archive="$out/ChargeCare-universal.zip"
 ditto -c -k --keepParent --norsrc "$app" "$archive"
-shasum -a 256 "$archive" > "$archive.sha256"
+(cd "$out" && shasum -a 256 ChargeCare-universal.zip > ChargeCare-universal.zip.sha256)
 echo "$PWD/$app"

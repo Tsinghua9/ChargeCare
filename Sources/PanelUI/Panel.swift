@@ -17,16 +17,16 @@ package enum Details { case none, about, consent, abandon, analysis }
 struct Palette {
     var dark: Bool
     var tint: Color {
-        dark ? Color(red: 0.74, green: 0.875, blue: 0.635) : Color(red: 0.195, green: 0.345, blue: 0.16)
+        dark ? Color(red: 0.785, green: 0.91, blue: 0.68) : Color(red: 0.155, green: 0.295, blue: 0.14)
     }
     var surface: Color {
         dark ? Color(red: 0.115, green: 0.125, blue: 0.105) : Color(red: 0.981, green: 0.985, blue: 0.96)
     }
     var ink: Color { dark ? Color(white: 0.96) : Color(red: 0.11, green: 0.14, blue: 0.095) }
-    var muted: Color { dark ? Color(white: 0.84) : Color(red: 0.205, green: 0.25, blue: 0.195) }
+    var muted: Color { dark ? Color(white: 0.91) : Color(red: 0.154, green: 0.192, blue: 0.14) }
     var track: Color { ink.opacity(0.075) }
     var amber: Color {
-        dark ? Color(red: 1, green: 0.815, blue: 0.52) : Color(red: 0.50, green: 0.235, blue: 0.01)
+        dark ? Color(red: 1, green: 0.85, blue: 0.61) : Color(red: 0.445, green: 0.19, blue: 0.01)
     }
     var rim: LinearGradient {
         LinearGradient(
@@ -35,8 +35,7 @@ struct Palette {
     }
 }
 
-// NSPopover already blurs the desktop behind its own window. Leave that
-// material visible and tint just the background, never the text or controls.
+// A light wash behind the labels. MenuPanel supplies the system blur and edges.
 struct PanelBackdrop: View {
     let colors: Palette
     let opaque: Bool
@@ -51,18 +50,20 @@ struct PanelBackdrop: View {
         if opaque {
             colors.surface
         } else {
+            // Bright wallpaper needs extra dimming in dark mode. Keep it behind the labels.
+            let wash = colors.dark ? Color.black : colors.surface
             LinearGradient(
                 stops: [
-                    .init(color: colors.surface.opacity(colors.dark ? 0.18 : 0.17), location: 0),
-                    .init(color: colors.surface.opacity(colors.dark ? 0.09 : 0.055), location: 0.47),
-                    .init(color: colors.surface.opacity(colors.dark ? 0.16 : 0.11), location: 1),
+                    .init(color: wash.opacity(colors.dark ? 0.285 : 0.12), location: 0),
+                    .init(color: wash.opacity(colors.dark ? 0.235 : 0.065), location: 0.47),
+                    .init(color: wash.opacity(colors.dark ? 0.27 : 0.09), location: 1),
                 ], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
     }
 }
 
-// Offline snapshots cannot composite the system's interactive glass filter.
-package enum PanelRendering { case live, solid, glassPreview }
+// The offline renderer supplies a synthetic window backdrop.
+package enum PanelRendering { case live, solid }
 
 package struct Panel: View {
     @Environment(\.colorScheme) private var scheme
@@ -258,7 +259,7 @@ package struct Panel: View {
             }
             .lineLimit(1).minimumScaleFactor(0.88).font(.system(size: 12))
             .padding(.horizontal, 11).frame(height: 36)
-            .modifier(AnalysisGlass(colors: c, opaque: opaque || rendering == .glassPreview))
+            .modifier(AnalysisGlass(colors: c))
         }
         .buttonStyle(PanelButtonStyle(radius: 14))
         .keyboardShortcut("i")

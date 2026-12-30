@@ -8,7 +8,7 @@ import Testing
 @MainActor
 @Test("减少透明度、增强对比度或实色快照均关闭透色")
 func solidSurfaceSelection() {
-    for mode in [PanelRendering.live, .solid, .glassPreview] {
+    for mode in [PanelRendering.live, .solid] {
         for reduced in [false, true] {
             for increased in [false, true] {
                 let solid = PanelBackdrop.needsSolidSurface(
@@ -40,7 +40,8 @@ func backdropPixels() throws {
                     if solid {
                         #expect(pixel.alphaComponent > 0.99)
                     } else {
-                        #expect((0.035...0.20).contains(pixel.alphaComponent))
+                        let expected: ClosedRange<CGFloat> = dark ? 0.22...0.30 : 0.05...0.13
+                        #expect(expected.contains(pixel.alphaComponent))
                     }
                 }
             }
@@ -62,7 +63,7 @@ func sampleContrast() throws {
     for dark in [false, true] {
         let palette = Palette(dark: dark)
         // Explicit neutral samples. This is not a measurement of the compositor on every desktop.
-        let level: Double = dark ? 0.30 : 0.78
+        let level: Double = dark ? 0.38 : 0.70
         let sample = Color(.sRGB, red: level, green: level, blue: level, opacity: 1)
         for surface in [sample, palette.surface] {
             let bg = try luminance(surface)
@@ -99,9 +100,77 @@ func samePanelGeometry() throws {
                     return CGSize(width: image.width, height: image.height)
                 }
                 let surface = try size(.solid)
-                let glass = try size(.glassPreview)
+                let glass = try size(.live)
                 #expect(surface.width == 362 && surface == glass)
             }
         }
     }
+}
+
+@Test("靠近屏幕左右边缘和位于负坐标副屏的状态栏均保留边距")
+func placementOnMultipleDisplays() {
+    for x in [-1728.0, 0.0, 1728.0] {
+        let visible = CGRect(x: x, y: -250, width: 1728, height: 990)
+        for midX in [visible.minX + 11, visible.midX, visible.maxX - 11] {
+            let button = CGRect(x: midX - 11, y: visible.maxY, width: 22, height: 24)
+            let rect = PanelPlacement.frame(for: CGSize(width: 362, height: 421), anchor: button, visible: visible)
+            #expect(visible.insetBy(dx: 6, dy: 6).contains(rect))
+            #expect(rect.size == CGSize(width: 362, height: 421))
+            #expect(rect.maxY == visible.maxY - 6)
+            if midX == visible.midX { #expect(rect.midX == midX) }
+        }
+    }
+}
+
+@Test("分析页与说明页向下展开，长内容限制在可见区内")
+func placementWhenChangingPages() {
+    let visible = CGRect(x: 0, y: 35, width: 1280, height: 620)
+    let anchor = CGRect(x: 1017, y: 639, width: 32, height: 22)
+    let cases: [(CGFloat, CGFloat)] = [(396, 396), (496, 496), (720, 593)]
+    for (height, expectedHeight) in cases {
+        let rect = PanelPlacement.frame(for: CGSize(width: 362, height: height), anchor: anchor, visible: visible)
+        #expect(rect.maxY == anchor.minY - 5 && rect.midX == anchor.midX)
+        #expect(rect.minY >= visible.minY + 6)
+        #expect(rect.height == expectedHeight)
+    }
+}
+
+@MainActor
+@Test("面板只使用一个系统背景，文字与控件没有整体淡化")
+func nativeBackdrop() throws {
+    _ = NSApplication.shared
+    let effect = MenuPanel.makeBackdrop()
+    #expect(effect.alphaValue == 1)
+    #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            let glass = try #require(effect as? NSGlassEffectView)
+            #expect(glass.style == .regular && glass.cornerRadius == PanelPlacement.radius)
+            return
+        }
+    #endif
+    let legacy = try #require(effect as? NSVisualEffectView)
+    #expect(legacy.material == .popover && legacy.blendingMode == .behindWindow)
+    #expect(legacy.maskImage != nil)
+}
+
+@MainActor
+@Test("透明小面板支持键盘与滚动，关闭回调只运行一次")
+func panelDismissal() throws {
+    _ = NSApplication.shared
+    let anchor = NSView()
+    var dismissals = 0
+    let panel = MenuPanel(anchor: anchor, content: Text("样例").frame(width: 362, height: 820)) {
+        dismissals += 1
+    }
+    #expect(panel.canBecomeKey && !panel.canBecomeMain)
+    #expect(!panel.isOpaque && panel.alphaValue == 1 && panel.backgroundColor.alphaComponent == 0)
+    let views = try #require(panel.contentView?.subviews)
+    #expect(views.count == 2)
+    let scroll = try #require(views.last as? NSScrollView)
+    #expect(!scroll.drawsBackground && scroll.hasVerticalScroller)
+    #expect(scroll.documentView?.alphaValue == 1)
+    #expect(scroll.documentView?.frame.size == CGSize(width: 362, height: 820))
+    panel.cancelOperation(nil)
+    panel.close()
+    #expect(dismissals == 1)
 }
