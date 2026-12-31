@@ -18,10 +18,21 @@ Mac15,6，Apple M3 Pro，macOS 27.3.1 (26C91)，固件 20457.61.4。全程接电
 
 ### 发布检查
 
-- 95 项自动测试通过，含[充电状态](../Tests/ChargeCoreTests/ChargingStatusTests.swift)、[控制器刷新](../Tests/ChargeCoreTests/ControllerTests.swift)、[首页浅深色渲染](../Tests/ChargeCoreTests/AppearanceTests.swift)及[演示面板切换](../Tests/ChargeCoreTests/PanelTests.swift)。上限标题相同时，切换充电标志会改变首页可见内容，面板尺寸不变。接线但使用电池、拔电、接线未知、冲突与缺失读数使用模拟数据。
+- 自动测试包括[充电状态](../Tests/ChargeCoreTests/ChargingStatusTests.swift)、[控制器刷新](../Tests/ChargeCoreTests/ControllerTests.swift)、[首页浅深色渲染](../Tests/ChargeCoreTests/AppearanceTests.swift)及[演示面板切换](../Tests/ChargeCoreTests/PanelTests.swift)。上限标题相同时，切换充电标志会改变首页可见内容，面板尺寸不变。接线但使用电池、拔电、接线未知、冲突与缺失读数使用模拟数据。
 - [浅深色对比图](Glass.png)由同一模拟控制器在 80% 电量下切换日常上限生成。两种状态都校验了进度、接线、供电与充电文案。[五步演示](ChargeCare.gif)的 20 帧逐帧解码，分辨率为 1190 × 756。演示程序不链接真实电源后端。
 - 使用 Swift 6.4.4 运行 `swift test` 与 `swift test -c release`，两种构建各通过 95 项。`swift format lint --strict`、脚本语法和资源清单检查通过。[发布脚本](../Scripts/release.sh)验证 0.3.5（构建号 8）的通用 App、临时签名、解压后隔离只读启动、应用包和源码包校验值。链接器提示两个默认搜索目录缺失，构建成功。
 - 本轮打包全程保留 80% 上限。候选包 `--inspect` 显示「已充至 80% 上限」及「已接电 · 外部供电 · 未充电」，与本机电源读数一致。活动策略、系统电源设置、授权与恢复记录均未改变。
+
+### GitHub 下载与本机升级
+
+从 [`36efec8`](https://github.com/Tsinghua9/ChargeCare/commit/36efec83290205007e76b790a79a11ae97e8abf4) 的干净源码独立构建 [v0.3.5 预发布版](https://github.com/Tsinghua9/ChargeCare/releases/tag/v0.3.5)。发布脚本再次通过 95 项测试。源码包中的 47 个文件和该提交逐字节一致，包括重新生成的图片与动画。
+
+- 未登录下载 [通用 ZIP](https://github.com/Tsinghua9/ChargeCare/releases/download/v0.3.5/ChargeCare-universal.zip) 和 [校验文件](https://github.com/Tsinghua9/ChargeCare/releases/download/v0.3.5/ChargeCare-universal.zip.sha256)，两者与上传文件逐字节一致。解压后核对了文件清单、包标识、版本号、最低系统版本和两个架构的临时签名。Apple 芯片上 `--inspect` 和 `--monitor` 启动正常。
+- 在同一台 Mac 上退出测试版，启动公开下载的 0.3.5。只运行一个常规实例。重新读取系统设定与两条活动手动策略，均为 80%。电源设置、应用偏好与恢复记录未变。本轮未写入上限。
+- Intel 仅构建及静态检查。未在另一台 Mac 上试装，未验证带隔离标记的首次打开。该包未经 Apple 公证。
+- 旧版预发布页、附件和版本标签已移除。下方的旧版源码链接直接指向主分支历史中的对应提交。
+
+`ChargeCare-universal.zip` 的 SHA-256 为 `9563c1228ceed5422aa0994c885e95b34af8ddf9d10e72aa5eb556dd464800f8`。
 
 ## 0.3.4 · 面板收起与预发布包
 
