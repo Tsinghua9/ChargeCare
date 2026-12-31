@@ -12,6 +12,8 @@
 
 macOS 14+　·　Apple 芯片与 Intel 通用 ZIP　·　临时签名，尚未公证
 
+主分支源码已更新至 **0.3.4**，公开下载仍为 **0.3.3**。新版的面板收起逻辑已通过模拟测试，点击桌面的实际效果[待确认](Docs/Verification.md)。
+
 [快速上手](#快速上手)　·　[电池状态分析](#电池状态分析)　·　[日常养护](#日常养护)　·　[兼容与权限](#兼容与权限)　·　[从源码构建](#从源码构建)　·　[恢复与卸载](#恢复与卸载)　·　[验证记录](Docs/Verification.md)
 
 ![五步模拟演示。日常上限 80%，申请本次充满，接电满电仍保持目标，拔电恢复上限，再接电核对](Docs/ChargeCare.gif)
@@ -183,6 +185,8 @@ shasum -a 256 -c ChargeCare-universal.zip.sha256
 
 应用无需安装辅助服务、第三方依赖或授予管理员权限。实验控制使用 Apple 私有 PowerUI，可能被拒绝，也可能随更新失效。应用不执行用户快捷指令、不写系统偏好文件、不修改优化充电，不要求关闭 SIP。为何暂不使用快捷指令自动恢复，请见[方案与证据](Docs/Design.md#快捷指令)。
 
+**0.3.4 源码版的面板行为**　仅在面板展开时，ChargeCare 通过 [AppKit](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/EventOverview/MonitoringEvents/MonitoringEvents.html) 监听鼠标按下事件。收到面板外的点击时，应用会收起面板，点击仍会传给原目标。收起后移除监听。应用不监听全局键盘事件，也不记录点击位置。
+
 ## 从源码构建
 
 需要 macOS、Swift 6 工具链与 macOS SDK。开发机使用 Apple Command Line Tools，Swift 6.4.4。仓库无需第三方包。
@@ -190,19 +194,20 @@ shasum -a 256 -c ChargeCare-universal.zip.sha256
 ```sh
 swift test
 ./Scripts/build.sh
-app="dist/0.3.3/ChargeCare.app/Contents/MacOS/ChargeCare"
+version="$(plutil -extract CFBundleShortVersionString raw -o - Resources/Info.plist)"
+app="dist/$version/ChargeCare.app/Contents/MacOS/ChargeCare"
 "$app" --monitor
 ```
 
 - `--inspect` 仅读取并退出。`--monitor` 启动独立只读菜单栏进程，不加载真实恢复记录。`--demo` 运行模拟面板。无参数正常启动会读取本地状态，授权过的待恢复任务可进入核对和恢复流程。
 - `./Scripts/check.sh` 执行测试、通用构建、签名和归档校验、解压后的 `--monitor` 首次读取检查，最后用模拟数据重新生成介绍动画及图片。
-- `./Scripts/measure.sh 150` 测量独立只读进程。`./Scripts/source.sh` 在 `dist/0.3.3/` 打包源码。校验可在项目根目录运行 `(cd dist/0.3.3 && shasum -a 256 -c *.sha256)`。
+- `./Scripts/measure.sh 150` 测量独立只读进程。`./Scripts/source.sh` 在对应版本目录打包源码。用上面的 `version` 变量，在项目根目录运行 `(cd "dist/$version" && shasum -a 256 -c *.sha256)` 可核对校验值。
 - `./Scripts/release.sh` 在本地执行完整检查，生成可下载的应用 ZIP、校验文件、源码归档与发布说明。脚本不推送或上传，详见[发布检查](Docs/Releasing.md)。
 - 当前构建使用本地 ad-hoc 签名，未经 Developer ID 签名或苹果公证。其他电脑可能拒绝打开，建议从可信源码本地构建，不要关闭系统安全功能。
 
 ## 测试与驻留开销
 
-`swift test` 运行模拟控制器和只读解析测试。0.3.3 已通过 80 项，覆盖拔插、满电、取消、睡眠唤醒、重建控制器、超时、读写故障、冲突、温度和健康字段缺失，以及四档可用性、模拟机型、只读隔离、浅深色高亮、样例底色上的文字对比度、面板定位、键盘关闭、长页滚动与实色回退。没有实际拔线、重启系统或修改充电设置。
+`swift test` 运行模拟控制器和只读解析测试。0.3.4 本地构建已通过 83 项，覆盖拔插、满电、取消、睡眠唤醒、重建控制器、超时、读写故障、冲突、温度和健康字段缺失，以及四档可用性、模拟机型、只读隔离、浅深色高亮、样例底色上的文字对比度、面板定位、外部点击收起、键盘关闭、长页滚动与实色回退。没有实际拔线、重启系统或修改充电设置。
 
 此前的 **0.3.0** 在本机 M3 Pro 上接电未充电、面板关闭、提醒开启。通用包只读进程预热 10 秒，测量 150 秒，平均占单核约 0.014%，结束时物理内存占用约 12.34 MiB。短时样本不包含打开面板的健康查询，无法推算续航。详见[测量条件和验收边界](Docs/Verification.md)。
 

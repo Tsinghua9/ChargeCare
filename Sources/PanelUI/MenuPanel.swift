@@ -24,6 +24,7 @@ package final class MenuPanel: NSPanel, NSWindowDelegate {
     private weak var anchor: NSView?
     private let viewport = NSScrollView()
     private var dismissHandler: (() -> Void)?
+    private var stopObservingClicks: (() -> Void)?
     private var measuring = false
     private var contentSize: CGSize = .zero
 
@@ -33,7 +34,8 @@ package final class MenuPanel: NSPanel, NSWindowDelegate {
     package init<Content: View>(anchor: NSView, content: Content, onDismiss: @escaping () -> Void) {
         self.anchor = anchor
         self.dismissHandler = onDismiss
-        super.init(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+        super.init(
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         title = "ChargeCare"
         isReleasedWhenClosed = false
         isOpaque = false
@@ -112,8 +114,44 @@ package final class MenuPanel: NSPanel, NSWindowDelegate {
     package func present() {
         reposition()
         guard dismissHandler != nil else { return }
-        NSApp.activate()
+        // Take keyboard focus without requiring the foreground app to give up activation.
         makeKeyAndOrderFront(nil)
+        if isVisible { observeOutsideClicks(using: Self.monitorMouseDowns) }
+    }
+
+    // A menu extra may be visible without being the active app or the key window.
+    // AppKit sends clicks in other processes and our own process to separate monitors.
+    static let dismissClicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+
+    // A nil destination represents an external click. Do not inspect another
+    // process's window or record click locations. Local events always pass through.
+    typealias ClickHandler = @MainActor (NSWindow?, NSEvent.EventType) -> Void
+
+    private static func monitorMouseDowns(_ receive: @escaping ClickHandler) -> () -> Void {
+        let external = NSEvent.addGlobalMonitorForEvents(matching: dismissClicks) { event in
+            MainActor.assumeIsolated { receive(nil, event.type) }
+        }
+        let local = NSEvent.addLocalMonitorForEvents(matching: dismissClicks) { event in
+            MainActor.assumeIsolated { receive(event.window, event.type) }
+            return event
+        }
+        return {
+            if let external { NSEvent.removeMonitor(external) }
+            if let local { NSEvent.removeMonitor(local) }
+        }
+    }
+
+    func observeOutsideClicks(using install: (@escaping ClickHandler) -> () -> Void) {
+        guard stopObservingClicks == nil, dismissHandler != nil else { return }
+        stopObservingClicks = install { [weak self] destination, type in
+            guard let self, self.dismissHandler != nil, destination !== self else { return }
+            // The status item toggles on left mouse down. Closing here as well
+            // would let that same click immediately reopen the panel.
+            if type == .leftMouseDown, let buttonWindow = self.anchor?.window, destination === buttonWindow {
+                return
+            }
+            self.close()
+        }
     }
 
     private func requestLayout(_ size: CGSize) {
@@ -157,6 +195,8 @@ package final class MenuPanel: NSPanel, NSWindowDelegate {
     package func windowWillClose(_ notification: Notification) {
         let callback = dismissHandler
         dismissHandler = nil
+        stopObservingClicks?()
+        stopObservingClicks = nil
         NotificationCenter.default.removeObserver(self, name: NSWindow.didMoveNotification, object: anchor?.window)
         NotificationCenter.default.removeObserver(
             self, name: NSApplication.didChangeScreenParametersNotification, object: nil)
