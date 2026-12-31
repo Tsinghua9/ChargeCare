@@ -8,11 +8,9 @@
 拔电时尝试恢复原上限，回家再接电自动核对，省去惦记着调回 80% 的麻烦。<br>
 **拔电恢复目前只通过模拟测试，真实硬件表现待验证。**
 
-**[下载 ChargeCare v0.3.3 预发布版 ↗](https://github.com/Tsinghua9/ChargeCare/releases/download/v0.3.3/ChargeCare-universal.zip)**　·　[发布说明](https://github.com/Tsinghua9/ChargeCare/releases/tag/v0.3.3)　·　[安装说明](#下载与安装)
+**[下载 ChargeCare v0.3.4 预发布版 ↗](https://github.com/Tsinghua9/ChargeCare/releases/download/v0.3.4/ChargeCare-universal.zip)**　·　[发布说明](https://github.com/Tsinghua9/ChargeCare/releases/tag/v0.3.4)　·　[安装说明](#下载与安装)
 
 macOS 14+　·　Apple 芯片与 Intel 通用 ZIP　·　临时签名，尚未公证
-
-主分支源码已更新至 **0.3.4**，公开下载仍为 **0.3.3**。新版的面板收起逻辑已通过模拟测试，点击桌面的实际效果[待确认](Docs/Verification.md)。
 
 [快速上手](#快速上手)　·　[电池状态分析](#电池状态分析)　·　[日常养护](#日常养护)　·　[兼容与权限](#兼容与权限)　·　[从源码构建](#从源码构建)　·　[恢复与卸载](#恢复与卸载)　·　[验证记录](Docs/Verification.md)
 
@@ -21,7 +19,7 @@ macOS 14+　·　Apple 芯片与 Intel 通用 ZIP　·　临时签名，尚未�
 </div>
 
 > [!IMPORTANT]
-> **0.3.3 · 首次使用默认只读 · 充电控制仍为实验功能**<br>
+> **0.3.4 · 首次使用默认只读 · 充电控制仍为实验功能**<br>
 > 一台 MacBook Pro 已做只读检查。其他 Mac 可按[快速上手](#快速上手)先试用监测。上图由实际 SwiftUI 面板、状态机和模拟电池生成。测试覆盖应用的请求、取消和恢复流程，尚未验证新版的真实写入、充满与物理拔插。重要出行前请核对系统电池菜单。
 
 ## 一次出行，五个瞬间
@@ -57,13 +55,13 @@ macOS 14+　·　Apple 芯片与 Intel 通用 ZIP　·　临时签名，尚未�
 
 ## 下载与安装
 
-**[下载 macOS 通用包](https://github.com/Tsinghua9/ChargeCare/releases/download/v0.3.3/ChargeCare-universal.zip)**　·　[SHA-256 校验文件](https://github.com/Tsinghua9/ChargeCare/releases/download/v0.3.3/ChargeCare-universal.zip.sha256)　·　[全部版本](https://github.com/Tsinghua9/ChargeCare/releases)
+**[下载 macOS 通用包](https://github.com/Tsinghua9/ChargeCare/releases/download/v0.3.4/ChargeCare-universal.zip)**　·　[SHA-256 校验文件](https://github.com/Tsinghua9/ChargeCare/releases/download/v0.3.4/ChargeCare-universal.zip.sha256)　·　[全部版本](https://github.com/Tsinghua9/ChargeCare/releases)
 
-1. 点击上方链接下载 **`ChargeCare-universal.zip`**，也可以在 [v0.3.3 发布页](https://github.com/Tsinghua9/ChargeCare/releases/tag/v0.3.3) 的 **Assets** 中找到它。开发者可以[从源码构建](#从源码构建)。
+1. 点击上方链接下载 **`ChargeCare-universal.zip`**，也可以在 [v0.3.4 发布页](https://github.com/Tsinghua9/ChargeCare/releases/tag/v0.3.4) 的 **Assets** 中找到它。开发者可以[从源码构建](#从源码构建)。
 2. 解压，把 `ChargeCare.app` 拖到「应用程序」，双击后点菜单栏叶片。首次使用默认只读，不需要安装辅助服务。**升级前**先确认旧版没有待恢复任务，再退出旧版。常规启动会沿用同一设备的已有实验授权。
 3. 先看电池分析与「兼容与使用」。电量、温度和健康数据按机型探测，支持监测的 Mac 也可能无法控制充电。
 
-> 0.3.3 为预发布版，使用临时签名，尚未通过 Apple 公证。macOS 可能阻止打开。请按 [Apple 安全说明](https://support.apple.com/zh-cn/102445)核对来源，保留系统安全保护。Intel 只通过构建检查，尚未实机试用。
+> 0.3.4 为预发布版，使用临时签名，尚未通过 Apple 公证。macOS 可能阻止打开。请按 [Apple 安全说明](https://support.apple.com/zh-cn/102445)核对来源，保留系统安全保护。Intel 只通过构建检查，尚未实机试用。
 
 <details>
 <summary>可选 · 核对下载文件</summary>
@@ -126,7 +124,7 @@ shasum -a 256 -c ChargeCare-universal.zip.sha256
   <img src="Docs/Guide.png" width="345" alt="模拟数据下的兼容与使用页，含系统电池设置和退出两行按钮">
 </p>
 
-上图采用样例数据与实色回退。0.3.3 在 macOS 26 及以上用一层[原生 Liquid Glass](https://developer.apple.com/documentation/appkit/nsglasseffectview)呈现整个面板，文字和控件单独绘制。较早的系统或工具链使用 [AppKit 毛玻璃](https://developer.apple.com/documentation/appkit/nsvisualeffectview)。启用降低透明度或增强对比度会切换到实色。按 Esc 收起面板，可用高度不足时可以滚动。
+上图采用样例数据与实色回退。从 0.3.3 起，在 macOS 26 及以上用一层[原生 Liquid Glass](https://developer.apple.com/documentation/appkit/nsglasseffectview)呈现整个面板，文字和控件单独绘制。较早的系统或工具链使用 [AppKit 毛玻璃](https://developer.apple.com/documentation/appkit/nsvisualeffectview)。启用降低透明度或增强对比度会切换到实色。按 Esc 收起面板，可用高度不足时可以滚动。
 
 ![同一组模拟电池数据的浅色与深色面板，底图为示例](Docs/Glass.png)
 
@@ -185,7 +183,7 @@ shasum -a 256 -c ChargeCare-universal.zip.sha256
 
 应用无需安装辅助服务、第三方依赖或授予管理员权限。实验控制使用 Apple 私有 PowerUI，可能被拒绝，也可能随更新失效。应用不执行用户快捷指令、不写系统偏好文件、不修改优化充电，不要求关闭 SIP。为何暂不使用快捷指令自动恢复，请见[方案与证据](Docs/Design.md#快捷指令)。
 
-**0.3.4 源码版的面板行为**　仅在面板展开时，ChargeCare 通过 [AppKit](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/EventOverview/MonitoringEvents/MonitoringEvents.html) 监听鼠标按下事件。收到面板外的点击时，应用会收起面板，点击仍会传给原目标。收起后移除监听。应用不监听全局键盘事件，也不记录点击位置。
+**0.3.4 的面板行为**　仅在面板展开时，ChargeCare 通过 [AppKit](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/EventOverview/MonitoringEvents/MonitoringEvents.html) 监听鼠标按下事件。收到面板外的点击时，应用会收起面板，点击仍会传给原目标。收起后移除监听。应用不监听全局键盘事件，也不记录点击位置。面板收起逻辑已通过模拟测试，点击 Finder 桌面的实际效果[仍待确认](Docs/Verification.md)。
 
 ## 从源码构建
 
@@ -207,7 +205,7 @@ app="dist/$version/ChargeCare.app/Contents/MacOS/ChargeCare"
 
 ## 测试与驻留开销
 
-`swift test` 运行模拟控制器和只读解析测试。0.3.4 本地构建已通过 83 项，覆盖拔插、满电、取消、睡眠唤醒、重建控制器、超时、读写故障、冲突、温度和健康字段缺失，以及四档可用性、模拟机型、只读隔离、浅深色高亮、样例底色上的文字对比度、面板定位、外部点击收起、键盘关闭、长页滚动与实色回退。没有实际拔线、重启系统或修改充电设置。
+`swift test` 运行模拟控制器和只读解析测试。0.3.4 发布构建已通过 83 项，覆盖拔插、满电、取消、睡眠唤醒、重建控制器、超时、读写故障、冲突、温度和健康字段缺失，以及四档可用性、模拟机型、只读隔离、浅深色高亮、样例底色上的文字对比度、面板定位、外部点击收起、键盘关闭、长页滚动与实色回退。没有实际拔线、重启系统或修改充电设置。
 
 此前的 **0.3.0** 在本机 M3 Pro 上接电未充电、面板关闭、提醒开启。通用包只读进程预热 10 秒，测量 150 秒，平均占单核约 0.014%，结束时物理内存占用约 12.34 MiB。短时样本不包含打开面板的健康查询，无法推算续航。详见[测量条件和验收边界](Docs/Verification.md)。
 
