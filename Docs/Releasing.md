@@ -18,5 +18,5 @@ GitHub 自动生成的源码压缩包不含编译好的 App。供普通用户下
 ## 对外发布
 
 1. 当前脚本采用 ad-hoc 临时签名。面向体验用户时建议标为 **Pre-release**，明确下载后 macOS 可能阻止打开。面向普通用户正式分发前，建议使用 Developer ID Application 签名、启用 Hardened Runtime、完成 [Apple 公证](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)并装订票据，然后在另一台 Mac 测试带下载隔离标记的分发包。上述签名、公证和外部测试不在本地脚本中。
-2. 经维护者确认后，在与验证版本一致的提交上创建版本标签（例如 `v0.3.4`）。按 [GitHub 发布指南](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)创建草稿，附上应用 ZIP 与对应校验文件，检查说明和预发布标记。不要上传整个 dist 目录。
+2. 经维护者确认后，在与验证版本一致的提交上创建版本标签（例如 `v0.3.5`）。按 [GitHub 发布指南](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)创建草稿，附上应用 ZIP 与对应校验文件，检查说明和预发布标记。不要上传整个 dist 目录。
 3. 发布后用未登录浏览器确认资产可下载，核对校验值，复测解压和首次启动。预发布版应使用已核实的具体版本下载地址。稳定版可使用 GitHub 提供的[最新版本附件链接](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)。README 在附件可用前只指向发布列表。

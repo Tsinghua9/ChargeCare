@@ -22,43 +22,47 @@ package final class NativePower: PowerPort {
 
     package static func battery() -> Battery? { snapshot()?.battery }
 
+    static func parseBattery(_ row: [String: Any], attached: Bool?, heat: Battery.Heat) -> Battery? {
+        guard row[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
+            row[kIOPSIsPresentKey] as? Bool == true,
+            let current = row[kIOPSCurrentCapacityKey] as? Int,
+            let maxValue = row[kIOPSMaxCapacityKey] as? Int,
+            maxValue > 0, (0...maxValue).contains(current),
+            let power = row[kIOPSPowerSourceStateKey] as? String,
+            power == kIOPSACPowerValue || power == kIOPSBatteryPowerValue,
+            let charging = row[kIOPSIsChargingKey] as? Bool
+        else { return nil }
+
+        // While charging, IOPS can publish Is Finishing Charge and omit Is Charged.
+        // Keep rejecting a malformed value or a missing flag in other states.
+        let full = row[kIOPSIsChargedKey] as? Bool
+        guard full != nil || (charging && row[kIOPSIsChargedKey] == nil) else { return nil }
+        let percent = Int((Double(current) * 100 / Double(maxValue)).rounded())
+        let onAC = power == kIOPSACPowerValue
+        let connected = attached ?? onAC
+        return Battery(
+            percent: percent, connected: connected, charging: charging, full: full == true, heat: heat, onAC: onAC,
+            connectionVerified: attached != nil && (connected || !onAC))
+    }
+
     private static func snapshot() -> (battery: Battery, rawTemperature: Any?)? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
             let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [AnyObject]
         else { return nil }
+        let heat: Battery.Heat =
+            switch ProcessInfo.processInfo.thermalState {
+            case .nominal: .normal
+            case .fair: .fair
+            case .serious: .serious
+            case .critical: .critical
+            @unknown default: .unknown
+            }
+        let flag = attached()
         for source in sources {
-            guard
-                let row = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue()
-                    as? [String: Any],
-                row[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
-                row[kIOPSIsPresentKey] as? Bool == true,
-                let current = row[kIOPSCurrentCapacityKey] as? Int,
-                let maxValue = row[kIOPSMaxCapacityKey] as? Int,
-                maxValue > 0, (0...maxValue).contains(current),
-                let power = row[kIOPSPowerSourceStateKey] as? String,
-                power == kIOPSACPowerValue || power == kIOPSBatteryPowerValue,
-                let charging = row[kIOPSIsChargingKey] as? Bool,
-                let full = row[kIOPSIsChargedKey] as? Bool
+            guard let row = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
+                let battery = parseBattery(row, attached: flag, heat: heat)
             else { continue }
-
-            let heat: Battery.Heat =
-                switch ProcessInfo.processInfo.thermalState {
-                case .nominal: .normal
-                case .fair: .fair
-                case .serious: .serious
-                case .critical: .critical
-                @unknown default: .unknown
-                }
-            let percent = Int((Double(current) * 100 / Double(maxValue)).rounded())
-            let onAC = power == kIOPSACPowerValue
-            let flag = attached()
-            let connected = flag ?? onAC
-            return (
-                Battery(
-                    percent: percent, connected: connected,
-                    charging: charging, full: full, heat: heat, onAC: onAC,
-                    connectionVerified: flag != nil && (connected || !onAC)), row[kIOPSTemperatureKey]
-            )
+            return (battery, row[kIOPSTemperatureKey])
         }
         return nil
     }
@@ -76,6 +80,15 @@ package final class NativePower: PowerPort {
         return Policy(limit: Int(native.limit), mode: native.mode, options: options, hasWriter: native.hasWriter)
     }
 
+    // Observed against Battery settings on the allowlisted build only.
+    static func limitStatus(_ value: UInt64) -> LimitStatus? {
+        switch value {
+        case 13: .charging
+        case 14: .reached
+        default: nil
+        }
+    }
+
     package static func temperature() -> BatteryTemperature {
         guard let data = snapshot() else { return .unavailable("未找到内置电池") }
         return Sensors.sample(host: .local, publicC: data.rawTemperature)
@@ -87,7 +100,8 @@ package final class NativePower: PowerPort {
         }
         let temp = Sensors.sample(host: host, publicC: data.rawTemperature)
         let enforcement = host.nativeCandidate ? Self.readPolicy() : .unknown
-        let policy = host.recognized ? decode(CareRead()) : nil
+        var displayState = UInt64.max
+        let policy = host.recognized ? decode(CareRead(&displayState)) : nil
         let reason: String?
         if !host.recognized {
             reason = host.nativeCandidate ? "此机型、系统或固件仅支持监测，控制未验证" : "此配置仅监测，不支持面板控制"
@@ -98,7 +112,7 @@ package final class NativePower: PowerPort {
         }
         return Reading(
             battery: data.battery, policy: policy, enforcement: enforcement, problem: reason,
-            temperature: temp, capabilities: host.summary)
+            temperature: temp, capabilities: host.summary, systemLimitStatus: Self.limitStatus(displayState))
     }
 
     // Read-only cross-check for a fresh top-up. Treat missing fields, conflicting
@@ -167,7 +181,7 @@ package final class NativePower: PowerPort {
                 ? prior.dailyBlock == nil
                 : (confirmed == .absent || confirmed == .limit(100) || confirmed == .limit(Int(target)))
         else { throw ChargeError("活动策略变化，未发出请求。", notSent: true) }
-        let native = CareRead()
+        let native = CareRead(nil)
         guard decode(native) == expected, let battery = Self.battery(), battery.connectionVerified,
             prior.battery?.connected == battery.connected,
             change != .fullOnce

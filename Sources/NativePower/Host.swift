@@ -35,7 +35,7 @@ package struct MacProfile: Sendable {
         let osVersion = "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
         let control: String
         if recognized {
-            control = "已适配 PowerUI 读取 · 写入与恢复待验证"
+            control = "已适配 PowerUI · 单次充满写入与恢复待验证"
         } else if nativeCandidate {
             control = "可尝试读取活动策略 · 此配置未适配控制"
         } else {

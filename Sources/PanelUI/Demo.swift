@@ -34,12 +34,16 @@ package final class Demo: PowerPort, JournalStore {
         let policy = Policy(
             limit: limit, mode: limit == 100 ? 3 : 1,
             options: Policy.daily + [100], hasWriter: true)
+        // Simulate settled macOS readings only in the in-memory demo.
+        let daily = plugged && policy.isDaily
+        let status: LimitStatus? = daily && percent <= limit ? (battery.charging ? .charging : .reached) : nil
         return Reading(
-            battery: battery, policy: policy, enforcement: plugged && limit < 100 ? .limit(limit) : .absent,
+            battery: battery, policy: policy, enforcement: daily ? .limit(limit) : .absent,
             temperature: celsius.map {
                 .measured(celsius: $0, source: .demo, sample: Date().addingTimeInterval(-sampleAge))
             }
-                ?? .unavailable("模拟传感器缺失"))
+                ?? .unavailable("模拟传感器缺失"),
+            systemLimitStatus: status)
     }
 
     package func apply(_ change: Change, expecting: Reading) {

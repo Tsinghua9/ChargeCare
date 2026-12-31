@@ -13,6 +13,8 @@
 - (NSUInteger)isMCLCurrentlyEnabled:(NSError **)error;
 - (uint8_t)getMCLLimitWithError:(NSError **)error;
 - (NSArray *)availableChargeLimitsWithError:(NSError **)error;
+- (BOOL)smartChargingUIState:(NSUInteger *)state chargeLimit:(NSUInteger *)limit
+    chargingOverrideAllowed:(BOOL *)allowed withError:(NSError **)error;
 - (BOOL)setMCLLimit:(uint8_t)value error:(NSError **)error;
 - (BOOL)temporarilyDisableMCL:(NSError **)error;
 @end
@@ -102,9 +104,34 @@ static CareReading snapshot(id<CareClient> client) {
     return (CareReading){mode, limit, options, writer, true, low, high};
 }
 
-CareReading CareRead(void) {
+// This optional selector must not invalidate a policy read or gate a write.
+// Its limit output can be 100 even for an active 80 or 85 percent manual limit.
+static uint64_t readDisplayState(id<CareClient> client) {
+    @try {
+        if (!exact(object_getClass(client),
+                   @selector(smartChargingUIState:chargeLimit:chargingOverrideAllowed:withError:),
+                   "B48@0:8^Q16^Q24^B32^@40")) return UINT64_MAX;
+        NSUInteger state = NSUIntegerMax, limit = 0;
+        BOOL allowed = NO;
+        NSError *error = nil;
+        BOOL ok = [client smartChargingUIState:&state chargeLimit:&limit
+                       chargingOverrideAllowed:&allowed withError:&error];
+        return ok && !error ? state : UINT64_MAX;
+    } @catch (NSException *exception) {
+        return UINT64_MAX;
+    }
+}
+
+CareReading CareRead(uint64_t *displayState) {
     @autoreleasepool {
-        @try { return snapshot(makeClient()); }
+        if (displayState) *displayState = UINT64_MAX;
+        @try {
+            id<CareClient> client = makeClient();
+            CareReading reading = snapshot(client);
+            if (displayState && reading.valid && reading.mode == 1 && reading.limit < 100)
+                *displayState = readDisplayState(client);
+            return reading;
+        }
         @catch (NSException *exception) { return (CareReading){0}; }
     }
 }

@@ -30,12 +30,16 @@ struct ChargeCareApp {
     private static func inspect() {
         let live = NativePower()
         let report = live.read()
+        let screen = Screen(reading: report, state: Journal())
         print("只读检查 · \(live.host.model) · \(ProcessInfo.processInfo.operatingSystemVersionString)")
         print(live.host.summary)
         let cli = FileManager.default.isExecutableFile(atPath: "/usr/bin/shortcuts")
         print("系统上限候选 \(live.host.nativeCandidate) · 快捷指令工具存在 \(cli) · 动作及权限未验证")
         print("电池温度 \(report.temperature.label) · \(report.temperature.detail)")
         print("活动手动策略 \(report.enforcement.label)")
+        if let headline = screen.chargeHeadline { print("面板状态 · \(headline)") }
+        print("供电与充电 · \(screen.powerDescription)")
+        print(screen.powerDetail)
         if let b = report.battery {
             let connected = b.connectionVerified ? (b.connected ? "是" : "否") : "未知"
             print("电量 \(b.percent)%  接电 \(connected)  充电 \(b.charging)  充满 \(b.full)  系统热压力 \(b.heat.rawValue)")
@@ -47,7 +51,7 @@ struct ChargeCareApp {
         print("健康状态 \(health.conditionLabel) · \(health.condition.detail)")
         print("最大容量 \(health.maximumLabel) · \(health.maximum.detail)")
         print("循环次数 \(health.cycleLabel) · \(health.cycles.detail)")
-        let tip = Screen(reading: report, state: Journal()).careTip(for: health)
+        let tip = screen.careTip(for: health)
         print("养护参考 · \(tip.title) · \(tip.text)")
         if let block = report.block { print(block) }
         print("未执行写入，未验证写权限。")

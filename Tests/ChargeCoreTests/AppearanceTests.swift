@@ -77,6 +77,38 @@ func sampleContrast() throws {
 }
 
 @MainActor
+@Test("同一上限标题下切换充电标志，不悬停也能看到首页读数变化")
+func visiblePowerReadings() throws {
+    func home(_ screen: Screen, _ scheme: ColorScheme) throws -> CGImage {
+        let panel = Panel(screen: screen, mode: .inspectOnly, health: Demo.health, rendering: .solid) { _ in }
+            .environment(\.colorScheme, scheme)
+        let renderer = ImageRenderer(content: panel)
+        renderer.scale = 1
+        return try #require(renderer.cgImage)
+    }
+    for (limit, status) in [(80, LimitStatus.reached), (85, .charging)] {
+        func screen(_ charging: Bool) -> Screen {
+            let b = Battery(percent: 80, connected: true, charging: charging, full: false, heat: .normal)
+            let p = Policy(limit: limit, mode: 1, options: Policy.daily + [100], hasWriter: true)
+            return Screen(
+                reading: Reading(battery: b, policy: p, enforcement: .limit(limit), systemLimitStatus: status),
+                state: Journal())
+        }
+        let idle = screen(false)
+        let flowing = screen(true)
+        #expect(idle.chargeHeadline != nil && idle.chargeHeadline == flowing.chargeHeadline)
+        for scheme in [ColorScheme.light, .dark] {
+            let a = try home(idle, scheme)
+            let b = try home(flowing, scheme)
+            #expect(a.width == 362 && a.width == b.width && a.height == b.height)
+            let before = try #require(a.dataProvider?.data) as Data
+            let after = try #require(b.dataProvider?.data) as Data
+            #expect(before != after)
+        }
+    }
+}
+
+@MainActor
 @Test("首页、电池分析、说明和错误状态在两种材质下尺寸一致")
 func samePanelGeometry() throws {
     let demo = Demo()

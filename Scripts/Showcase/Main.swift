@@ -85,7 +85,7 @@ private struct ProductShot: View {
                 Text(frame.copy).lineSpacing(7).font(.system(size: 18, weight: .regular))
                     .fixedSize().padding(.top, 14).opacity(0.84)
                 Spacer()
-                Label("模拟数据  ·  真实写入待验证", systemImage: "play.rectangle")
+                Label("模拟数据  ·  拔电恢复待实测", systemImage: "play.rectangle")
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(accent)
             }
             .foregroundStyle(dark ? Color.white : ink)
@@ -130,7 +130,7 @@ private struct ProductShot: View {
         let app = Controller(port: demo, store: demo)
         let first = Frame(
             screen: app.handle(.launch), step: 0, title: "平时，充到 80%",
-            copy: "常接电，少在满电状态停留。\n日常上限和生效策略一眼可见。")
+            copy: "已到上限，电池未在充电。\n此时 Mac 正在使用外部电源。")
         var frames = [first]
         for i in 1...6 {
             var click = first
@@ -176,7 +176,18 @@ private struct ProductShot: View {
             return
         }
         let frames = timeline()
-        png(render(GlassPreview(screen: frames[0].screen), scale: 2), path: "Docs/Glass.png")
+        let demo = Demo()
+        let controller = Controller(port: demo, store: demo)
+        controller.handle(.launch)
+        let charging = controller.handle(.setLimit(85))
+        let reached = controller.handle(.setLimit(80))
+        precondition(reached.reading.battery?.percent == 80)
+        precondition(reached.chargeHeadline == "已充至 80% 上限")
+        precondition(reached.powerDescription == "已接电 · 外部供电 · 未充电")
+        precondition(charging.chargeHeadline == "正在充电至 85% 上限")
+        precondition(charging.powerDescription == "已接电 · 外部供电 · 充电中")
+        precondition(charging.reading.battery?.percent == 80)
+        png(render(GlassPreview(reached: reached, charging: charging), scale: 2), path: "Docs/Glass.png")
         if CommandLine.arguments.dropFirst() == ["--glass"] { return }
         precondition(frames[0].screen.reading.enforcement == .limit(80))
         precondition(frames[13].screen.state.trip?.stage == .active)

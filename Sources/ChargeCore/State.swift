@@ -67,21 +67,29 @@ package enum Enforcement: Sendable, Equatable {
     }
 }
 
+/// macOS's presentation of a manual limit, independent of the IOPS charging flag.
+package enum LimitStatus: Sendable, Equatable {
+    case charging, reached
+}
+
 package struct Reading: Sendable, Equatable {
     package let battery: Battery?
     package let policy: Policy?
     package let enforcement: Enforcement
+    package let systemLimitStatus: LimitStatus?
     package let problem: String?
     package var temperature: BatteryTemperature
     package var capabilities: String?
 
     package init(
         battery: Battery?, policy: Policy?, enforcement: Enforcement = .unknown, problem: String? = nil,
-        temperature: BatteryTemperature = .unavailable("无可验证的电池温度"), capabilities: String? = nil
+        temperature: BatteryTemperature = .unavailable("无可验证的电池温度"), capabilities: String? = nil,
+        systemLimitStatus: LimitStatus? = nil
     ) {
         self.battery = battery
         self.policy = policy
         self.enforcement = enforcement
+        self.systemLimitStatus = systemLimitStatus
         self.problem = problem
         self.temperature = temperature
         self.capabilities = capabilities

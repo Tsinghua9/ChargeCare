@@ -57,10 +57,14 @@ struct AnalysisPage: View {
             field(
                 "电池温度", value: reading.temperature.label, hint: reading.temperature.detail,
                 highlight: screen.heatWarning)
+            if let headline = screen.chargeHeadline {
+                field("充电进度", value: headline)
+            }
             field(
                 "供电与充电", value: screen.powerDescription,
-                hint: reading.battery.map { (simulated ? "模拟供电" : "IOPowerSources") + " · 当前电量 \($0.percent)%" }
-                    ?? "IOPowerSources 未提供完整供电状态")
+                hint: simulated
+                    ? reading.battery.map { "模拟供电 · 当前电量 \($0.percent)%" } ?? "模拟供电不可用"
+                    : screen.powerDetail)
             field(
                 "设定 / 生效上限",
                 value: (reading.policy.map { "\($0.limit)%" } ?? "未知")
@@ -73,7 +77,7 @@ struct AnalysisPage: View {
         }
     }
 
-    private func field(_ name: String, value: String, hint: String, highlight: Bool = false) -> some View {
+    private func field(_ name: String, value: String, hint: String? = nil, highlight: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text(name).fontWeight(.medium)
@@ -81,8 +85,10 @@ struct AnalysisPage: View {
                 Text(value).fontWeight(.semibold).monospacedDigit()
                     .foregroundStyle(highlight ? colors.amber : colors.ink)
             }
-            Text(hint).font(.caption).foregroundStyle(colors.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            if let hint {
+                Text(hint).font(.caption).foregroundStyle(colors.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }.accessibilityElement(children: .combine)
     }
 }

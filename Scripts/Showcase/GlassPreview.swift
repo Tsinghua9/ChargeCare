@@ -6,7 +6,8 @@ import SwiftUI
 /// ImageRenderer has no WindowServer backdrop. Only this showcase approximates its blur.
 /// Live windows use the native backdrop in MenuPanel.
 struct GlassPreview: View {
-    let screen: Screen
+    let reached: Screen
+    let charging: Screen
     private let width: CGFloat = 878
     private let height: CGFloat = 506
 
@@ -82,7 +83,7 @@ struct GlassPreview: View {
         .frame(width: width, height: height)
     }
 
-    private func panel(dark: Bool, offset: CGFloat) -> some View {
+    private func panel(_ screen: Screen, dark: Bool, offset: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         return Panel(screen: screen, mode: .standard, health: Demo.health) { _ in }
             .environment(\.colorScheme, dark ? .dark : .light)
@@ -101,9 +102,9 @@ struct GlassPreview: View {
     var body: some View {
         ZStack {
             hills
-            panel(dark: false, offset: -205)
-            panel(dark: true, offset: 205)
-            Text("ChargeCare    /    浅色与深色    ·    模拟数据与背景")
+            panel(reached, dark: false, offset: -205)
+            panel(charging, dark: true, offset: 205)
+            Text("ChargeCare    /    电量 80%    ·    日常上限从 80% 调到 85%    ·    模拟数据与背景")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.white.opacity(0.95))
                 .shadow(color: .black.opacity(0.4), radius: 2, y: 1)

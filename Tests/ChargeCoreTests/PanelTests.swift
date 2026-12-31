@@ -55,6 +55,27 @@ func availabilityGuards() {
     #expect(unsupported.dailyLimit == nil)
 }
 
+@Test("演示面板在 80% 电量切换日常上限，单次充满和拔电时清除日常进度")
+func demoDailyStatus() {
+    let port = Demo()
+    let app = Controller(port: port, store: port)
+    let reached = app.handle(.launch)
+    #expect(reached.chargeHeadline == "已充至 80% 上限")
+    #expect(reached.powerDescription == "已接电 · 外部供电 · 未充电")
+    let raised = app.handle(.setLimit(85))
+    #expect(raised.chargeHeadline == "正在充电至 85% 上限")
+    #expect(raised.powerDescription == "已接电 · 外部供电 · 充电中")
+    let restored = app.handle(.setLimit(80))
+    #expect(restored.chargeHeadline == reached.chargeHeadline)
+    #expect(restored.powerDescription == reached.powerDescription)
+    let once = app.handle(.topUp)
+    #expect(once.state.trip != nil && once.reading.systemLimitStatus == nil)
+    port.simulate(percent: 80, plugged: false)
+    let unplugged = app.handle(.disconnected)
+    #expect(unplugged.reading.systemLimitStatus == nil && unplugged.chargeHeadline == nil)
+    #expect(unplugged.powerDescription == "未接电 · 电池供电 · 未充电")
+}
+
 @Test("四个原上限在模拟充满、拔电和重连后保持一致")
 func presetRoundTrip() {
     for level in Policy.daily {

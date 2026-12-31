@@ -99,18 +99,62 @@ package struct CareTip: Equatable, Sendable {
 }
 
 extension Screen {
-    package var powerDescription: String {
-        guard let b = reading.battery else { return "电量不可用" }
-        if !b.connectionVerified {
-            if b.charging { return "充电中 · 接线未知" }
-            if b.full && b.percent == 100 { return "已充满 · 接线未知" }
-            return b.onAC ? "外部供电 · 接线未知" : "电池供电 · 接线未知"
+    private var activeLimit: Int? {
+        guard state.trip == nil, pendingDaily == nil, let b = reading.battery,
+            b.connectionVerified, b.connected, b.onAC,
+            case .limit(let limit) = reading.enforcement, (1..<100).contains(limit)
+        else { return nil }
+        if let policy = reading.policy, !policy.isDaily || policy.limit != limit { return nil }
+        return limit
+    }
+
+    // PowerUI can lead IOPS in either direction. It supplies the presentation,
+    // while the number must come from the independently confirmed daily limit.
+    private var systemLimit: (status: LimitStatus, limit: Int)? {
+        guard let limit = activeLimit, reading.policy != nil, reading.problem == nil,
+            let b = reading.battery, let status = reading.systemLimitStatus
+        else { return nil }
+        switch status {
+        case .charging: guard b.percent < limit, !b.full else { return nil }
+        case .reached: guard b.percent == limit else { return nil }
         }
-        if !b.connected { return "已拔电 · 电池供电" }
-        if !b.onAC { return "已接电 · 电池供电" }
-        if b.charging { return "已接电 · 充电中" }
-        if b.full && b.percent == 100 { return "已接电 · 已充满" }
-        return "已接电 · 未充电"
+        return (status, limit)
+    }
+
+    package var chargeHeadline: String? {
+        guard let b = reading.battery else { return nil }
+        if let (status, limit) = systemLimit {
+            return status == .charging ? "正在充电至 \(limit)% 上限" : "已充至 \(limit)% 上限"
+        }
+        if !b.charging && b.full && b.percent == 100 { return "已充满" }
+        if !b.charging && activeLimit == b.percent { return "已达 \(b.percent)% 上限" }
+        return nil
+    }
+
+    // Cable presence, the source in use and the charging flag are independent.
+    // A limit can qualify a lagging reading, never supply a missing observation.
+    package var powerDescription: String {
+        guard let b = reading.battery else { return "供电与充电状态未知" }
+        let cable = b.connectionVerified ? (b.connected ? "已接电" : "未接电") : "接线未知"
+        let source = b.onAC ? "外部供电" : "电池供电"
+        let charge: String
+        if b.charging && !b.onAC {
+            charge = "充电待确认"
+        } else if systemLimit?.status == .charging && !b.charging {
+            charge = "尚未报告充电"
+        } else if systemLimit?.status == .reached && b.charging {
+            charge = "仍报告充电中"
+        } else {
+            charge = b.charging ? "充电中" : "未充电"
+        }
+        return "\(cable) · \(source) · \(charge)"
+    }
+
+    package var powerDetail: String {
+        guard let b = reading.battery else { return "IOPowerSources 未提供完整供电状态" }
+        let source = systemLimit == nil ? "" : "上限状态来自 PowerUI。\n"
+        let flag = b.charging ? "充电中" : "未报告充电"
+        return "\(source)IOPowerSources · 当前电量 \(b.percent)% · \(flag)"
     }
 
     /// Explain only the current observations. No lifetime score or limit changes.
@@ -145,9 +189,18 @@ extension Screen {
         if let limit = reading.policy?.limit, case .limit(let active) = reading.enforcement, limit != active {
             return CareTip("设定与策略暂不一致", "等系统更新后再核对。若仍不同，请检查电池设置。", caution: true)
         }
-        if b.connectionVerified, b.connected, b.onAC, !b.charging,
-            case .limit(let limit) = reading.enforcement, (1..<100).contains(limit)
-        {
+        if b.charging && !b.onAC {
+            return CareTip("供电与充电读数冲突", "系统同时报告电池供电和充电中，暂时无法确认电池是否在充电。请稍后刷新核对。", caution: true)
+        }
+        if let (status, limit) = systemLimit {
+            if status == .charging && !b.charging {
+                return CareTip("系统显示正在充电至 \(limit)% 上限", "电源读数尚未报告充电。两者可能不同步，可稍后刷新核对。")
+            }
+            if status == .reached && b.charging {
+                return CareTip("电量已到 \(limit)% 上限", "电源读数仍显示充电中。两者可能不同步，可稍后刷新核对。")
+            }
+        }
+        if !b.charging, let limit = activeLimit {
             if b.percent == limit {
                 return CareTip("电量已到 \(limit)% 上限", "接电未充电与当前上限相符。日常可沿用此设置，需要续航时再充满。")
             }

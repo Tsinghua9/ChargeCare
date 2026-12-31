@@ -14,7 +14,8 @@ typedef struct {
     uint64_t levelsHigh;
 } CareReading;
 
-CareReading CareRead(void);
+// Optional, display-only PowerUI state. Pass NULL for the write preflight.
+CareReading CareRead(uint64_t *displayState);
 // The sole mutation boundary. 100 is never a persistent setter argument.
 // -1 = stopped before dispatch, 0 = outcome uncertain, 1 = accepted.
 int CareChange(CareReading expected, bool temporary, uint8_t daily);

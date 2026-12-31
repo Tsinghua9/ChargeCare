@@ -138,7 +138,9 @@ final class MenuApp: NSObject, NSApplicationDelegate, ObservableObject {
     }
     private func powerChanged() {
         let current = NativePower.battery()
-        guard current != lastBattery else { return }
+        // A manual limit or its PowerUI status can change before IOPS flags do.
+        // Re-read visible panels on notification, keeping idle deduplication.
+        guard current != lastBattery || menuPanel?.isVisible == true else { return }
         let unplugged =
             current?.connectionVerified == true && current?.connected == false
             && (lastBattery?.connected != false || lastBattery?.connectionVerified != true)

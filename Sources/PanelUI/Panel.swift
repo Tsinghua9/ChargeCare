@@ -124,13 +124,7 @@ package struct Panel: View {
                 HStack(spacing: 20) {
                     gauge
                     VStack(alignment: .leading, spacing: 8) {
-                        Label(
-                            screen.powerDescription,
-                            systemImage: b?.connected == true ? "powerplug.fill" : "battery.50percent"
-                        )
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(c.ink)
-                        .lineLimit(1).minimumScaleFactor(0.88)
+                        powerStatus
                         metric("电池温度", reading.temperature.label)
                             .foregroundStyle(screen.heatWarning ? c.amber : c.ink)
                             .help(reading.temperature.detail)
@@ -198,6 +192,28 @@ package struct Panel: View {
             .help(details == .none ? "充电养护与控制说明" : "返回主面板")
             .accessibilityHint(details == .none ? "查看温度提醒、设备能力和控制说明" : "返回主面板")
         }
+    }
+
+    private var powerStatus: some View {
+        let headline = screen.chargeHeadline
+        let symbol =
+            b.map { battery in
+                guard battery.connectionVerified else { return "questionmark.circle" }
+                return battery.onAC ? "powerplug.fill" : "battery.50percent"
+            } ?? "questionmark.circle"
+        return VStack(alignment: .leading, spacing: 3) {
+            Label(headline ?? screen.powerDescription, systemImage: symbol)
+                .font(.system(size: headline == nil ? 13 : 14, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.88)
+            if headline != nil {
+                Text(screen.powerDescription)
+                    .font(.system(size: 12, weight: .medium))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .foregroundStyle(c.ink)
+        .accessibilityElement(children: .combine)
+        .help(mode == .demo ? "模拟供电" : screen.powerDetail)
     }
 
     private var gauge: some View {
@@ -415,7 +431,7 @@ package struct Panel: View {
     private var consent: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("启用实验控制").font(.headline)
-            Text("此版本通过 Apple 私有 PowerUI 修改充电设置。只读探测通过，真实写入和恢复尚未在这台 Mac 验证。")
+            Text("此版本通过 Apple 私有 PowerUI 修改充电设置。仅在一台 Mac 上实测过日常上限 80% 和 85% 互切，单次充满与拔电恢复仍待验证。")
             Text("选档会改变系统上限。“这次充满”会保存原值并请求 100%。只有检测到拔电或取消才尝试恢复。睡眠、退出和关机可能漏过拔插。请勿同时使用其他控制器。")
             if trip != nil { notice("已有恢复记录。启用后会继续核对，待恢复任务可能写回原值。", warning: true) }
             notice("恢复可能失败，甚至留下 100% 设定。此时请到系统设置的“电池 → 充电”手动恢复。", warning: true)

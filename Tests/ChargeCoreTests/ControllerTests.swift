@@ -25,6 +25,8 @@ private final class Fake: PowerPort {
     var level = 80
     var cable = true
     var realAC: Bool?
+    var charging: Bool?
+    var systemLimitStatus: LimitStatus?
     var full = false
     var requiredConsent: String?
     var cableKnown = true
@@ -46,12 +48,13 @@ private final class Fake: PowerPort {
 
     func read() -> Reading {
         let b = Battery(
-            percent: level, connected: cable, charging: cable && level < cap,
+            percent: level, connected: cable, charging: charging ?? (cable && level < cap),
             full: full, heat: heat, onAC: realAC, connectionVerified: cableKnown)
         let p = Policy(limit: cap, mode: mode, options: available, hasWriter: !noWriter)
         return Reading(
             battery: noBattery ? nil : b, policy: badRead ? nil : p,
-            enforcement: enforcement ?? (mode == 1 ? .limit(cap) : .absent), temperature: temperature)
+            enforcement: enforcement ?? (mode == 1 ? .limit(cap) : .absent), temperature: temperature,
+            systemLimitStatus: systemLimitStatus)
     }
 
     func apply(_ change: Change, expecting prior: Reading) throws {
@@ -69,6 +72,53 @@ private final class Fake: PowerPort {
         }
         if failReadAfterWrite { badRead = true }
     }
+}
+
+@Test("日常改档后即使 IOPS 不变，刷新也重读系统界面状态且不重复写入")
+func refreshLimitStatus() {
+    let port = Fake()
+    port.charging = false
+    port.systemLimitStatus = .reached
+    let app = port.app
+    let initial = app.handle(.launch, now: start)
+    let raised = app.handle(.setLimit(85), now: start)
+    #expect(raised.receipt == .verified && raised.pendingDaily == nil)
+    #expect(raised.chargeHeadline == nil)
+    port.systemLimitStatus = .charging
+    let updated = app.handle(.refresh, now: start.addingTimeInterval(16))
+    #expect(initial.reading.battery == updated.reading.battery)
+    #expect(updated.chargeHeadline == "正在充电至 85% 上限")
+    #expect(updated.powerDescription.contains("尚未报告充电"))
+    port.systemLimitStatus = .reached
+    let restored = app.handle(.setLimit(80), now: start.addingTimeInterval(17))
+    #expect(restored.chargeHeadline == initial.chargeHeadline)
+    #expect(restored.powerDescription == initial.powerDescription)
+    #expect(port.changes == [.setLimit(85), .setLimit(80)])
+    #expect(port.memory.state == Journal(enabled: true))
+}
+
+@Test("接线不变也能更新供电来源，拔电、接线不明、重新接电均不沿用上一次状态")
+func powerSourceTransitions() {
+    let port = Fake()
+    port.systemLimitStatus = .reached
+    let app = port.app
+    let initial = app.handle(.launch)
+    #expect(initial.powerDescription == "已接电 · 外部供电 · 未充电")
+    port.realAC = false
+    let onBattery = app.handle(.refresh)
+    #expect(onBattery.chargeHeadline == nil)
+    #expect(onBattery.powerDescription == "已接电 · 电池供电 · 未充电")
+    port.cable = false
+    #expect(app.handle(.disconnected).powerDescription == "未接电 · 电池供电 · 未充电")
+    port.cableKnown = false
+    #expect(app.handle(.refresh).powerDescription == "接线未知 · 电池供电 · 未充电")
+    port.cableKnown = true
+    port.cable = true
+    port.realAC = true
+    let restored = app.handle(.refresh)
+    #expect(restored.chargeHeadline == initial.chargeHeadline)
+    #expect(restored.powerDescription == initial.powerDescription)
+    #expect(port.changes.isEmpty)
 }
 
 @Test("每档原值先保存，充满时不恢复，拔电恢复设定，接电再核对", arguments: Policy.daily)

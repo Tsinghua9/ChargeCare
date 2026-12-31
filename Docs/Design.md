@@ -19,12 +19,22 @@ ChargeCare 沿用系统设定，按用户选择发出请求，跟踪自己的任
 
 [MacProfile](../Sources/NativePower/Host.swift) 分开记录系统版本、构建号、原生架构、机型标识、芯片和启动固件。可执行文件含 arm64、x86_64 两个架构。部署目标 macOS 14，不能据此推断硬件能力。
 
-1. [IOPowerSources](https://developer.apple.com/documentation/iokit/iopowersources_h) 读取内置电池电量、供电、充电与充满状态。只读核对 `AppleSmartBattery.ExternalConnected`。连接字段缺失或同供电来源矛盾时显示「接线未知」，不以电池供电推断物理拔线。
+1. [IOPowerSources](https://developer.apple.com/documentation/iokit/iopowersources_h) 读取内置电池电量、供电、充电与充满状态。本机充电时只见 `Is Charging = true` 和 `Is Finishing Charge`，此时允许缺少 `Is Charged`，保留快照且不标记为已满。只读核对 `AppleSmartBattery.ExternalConnected`。连接字段缺失或同供电来源矛盾时显示「接线未知」，不以电池供电推断物理拔线。
 2. 在 Apple 芯片与系统版本符合原生上限条件时，仅读 `pmset -g battlimit`，过滤已终止策略，合并重复的相同值。互相矛盾、禁止充满、非手动上限或格式未知都不推断为可控。这一子命令与输出格式可能随版本变化。
 3. [NativePower](../Sources/NativePower/NativePower.swift) 和 [PowerBridge](../Sources/PowerBridge/PowerBridge.m) 双重限制专用后端。本机组合为原生 arm64、Mac15,6、Apple M3 Pro、27.3.1 (26C91)、mBoot-20457.61.4。初次控制需阅读说明并主动同意。0.1 的授权失效。0.3 没有拓宽可写范围，沿用 0.2 的控制授权标识，须匹配同一机型、芯片、系统构建和固件。记录保存在用户本地，关联后端版本和硬件配置。应用开关无法授予系统权限。
-4. 私有框架 PowerUI 从固定系统路径加载。检查类、方法类型、支持标志、实际可选档位和两次系统状态。已观察到 `getMCLLimitWithError:` 返回 80、状态值 1，与活动手动策略吻合。另一个 UI 查询曾返回 100 和 `chargingOverrideAllowed=false`，语义未确认。方法存在不代表会获准写入。
+4. 私有框架 PowerUI 从固定系统路径加载。检查类、方法类型、支持标志、实际可选档位和两次系统状态。已观察到 `getMCLLimitWithError:` 返回 80、85，日常状态值为 1，与活动手动策略吻合。方法存在不代表会获准写入。
 5. 只有合格的正常设定和一致的手动策略才能申请一次充满。调用 `temporarilyDisableMCL:`，不发永久 100% 设定。原始状态 3 与 100 的组合仅为临时覆盖候选，来自[其他系统版本的观察](https://github.com/lingyired/status-trio/blob/main/docs/charge-to-full-now-poc.md)，仍需本机实证。恢复和日常设置使用 `setMCLLimit:error:`，只能传入原生可选的 80、85、90、95。
 6. 接口返回肯定结果只代表请求被接受。观察到 100 和临时状态、但活动策略仍为原值时继续等待。活动手动记录消失时只显示临时设定已读回。读不到活动策略与明确没有手动上限是不同状态。系统拒绝时不提权。
+
+## 日常上限与充电显示
+
+本机的「系统设置 → 电池」会先于 IOPowerSources 更新。只在上述已适配配置上，额外核对 PowerUI 的 `smartChargingUIState:chargeLimit:chargingOverrideAllowed:withError:` 签名并读取界面状态。实测状态 13 对应「正在充电至上限」，14 对应「已充至上限」。该方法的 `chargeLimit` 输出在两档都是 100，显示百分比只取与活动手动策略一致的日常设定。
+
+仅在接线明确、外部供电、没有待确认的改档或临时任务时显示该状态。13 还要求电量低于上限且未满，14 要求电量等于上限。查询失败、状态陌生或条件不符时，面板按供电读数显示。接电未充电且电量恰好等于无冲突的生效上限时，可提示已达上限。电量低于上限本身不能证明正在充电。
+
+首页、分析页和 `--inspect` 分开显示充电进度和供电读数。接线由 `ExternalConnected` 核对，供电来源和充电标志分别取自 IOPowerSources 的 `Power Source State`、`Is Charging`。例如「已接电 · 外部供电 · 未充电」表示系统报告使用外部电源且电池未在充电，无法据此确认具体硬件供电路径。已接线时也可能显示「电池供电」。接线不明时标注「接线未知」，电池供电和充电标志冲突时标注「充电待确认」。
+
+PowerUI 先显示正在充至上限时，若底层仍未报充电，第二行注明「尚未报告充电」。调回上限时若底层仍报充电，则注明「仍报告充电中」。界面状态不参与写入、恢复、充满判定或温度采样。改档后立即读回，面板可见时即使电量、供电与充电标志都没变，也会响应电源通知重读完整状态。
 
 ## 健康信息与档位
 
